@@ -4,6 +4,9 @@ import (
 	"crypto/x509"
 	"fmt"
 	"regexp"
+	"slices"
+	"strconv"
+	"strings"
 )
 
 // CertField selects which certificate name is matched against the selection
@@ -92,4 +95,23 @@ func matchCert(cert *x509.Certificate, f CertField, re *regexp.Regexp) bool {
 		cn = cert.Issuer.CommonName
 	}
 	return re.MatchString(cn)
+}
+
+// noMatchError reports a scan of scanned identities that selected none.
+// issuers are the Issuer CNs of the parsed certificates, in scan order; the
+// error lists each once, so a log shows which CA the store's certificates
+// actually came from. Subject CNs are left out: they can name a user.
+func noMatchError(f CertField, re *regexp.Regexp, scanned int, issuers []string) error {
+	var distinct []string
+	for _, cn := range issuers {
+		if !slices.Contains(distinct, cn) {
+			distinct = append(distinct, cn)
+		}
+	}
+	quoted := make([]string, len(distinct))
+	for i, cn := range distinct {
+		quoted[i] = strconv.Quote(cn)
+	}
+	return fmt.Errorf("no certificate with %s CN matching %q (scanned %d identities; issuers: %s)",
+		f, re, scanned, strings.Join(quoted, ", "))
 }

@@ -38,6 +38,7 @@ func FindIdentity(logger *slog.Logger, field CertField, re *regexp.Regexp, loc S
 
 	logger.Debug("rolesanywhere: scanning certificate store", "store", loc.String(), "field", field.String(), "pattern", re.String())
 
+	var issuers []string
 	for i, ident := range idents {
 		cert, err := ident.Certificate()
 		if err != nil {
@@ -53,10 +54,11 @@ func FindIdentity(logger *slog.Logger, field CertField, re *regexp.Regexp, loc S
 			logger.Debug("rolesanywhere: selected certificate", "subject", cert.Subject.CommonName, "issuer", cert.Issuer.CommonName, "serial", cert.SerialNumber, "field", field.String(), "store", loc.String())
 			return ident, cert, nil
 		}
+		issuers = append(issuers, cert.Issuer.CommonName)
 		ident.Close()
 	}
 
-	return nil, nil, fmt.Errorf("no certificate with %s CN matching %q (scanned %d identities)", field, re, len(idents))
+	return nil, nil, noMatchError(field, re, len(idents), issuers)
 }
 
 // openStore opens the store for loc, wrapping errors so a machine-store
