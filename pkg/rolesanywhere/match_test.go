@@ -178,3 +178,17 @@ func TestParseStoreLoc(t *testing.T) {
 		}
 	}
 }
+
+// A failed scan names the issuers it saw, so a device whose certificate came
+// from another CA can be diagnosed from its logs alone.
+func TestNoMatchErrorNamesIssuers(t *testing.T) {
+	re := regexp.MustCompile("^Example Intermediate CA 02$")
+	err := noMatchError(FieldIssuer, re, 4, []string{
+		"Example Intermediate CA 01", "Example Device Access CA", "Example Intermediate CA 01",
+	})
+	want := `no certificate with issuer CN matching "^Example Intermediate CA 02$" ` +
+		`(scanned 4 identities; issuers: "Example Intermediate CA 01", "Example Device Access CA")`
+	if err == nil || err.Error() != want {
+		t.Fatalf("error = %v\nwant    %s", err, want)
+	}
+}
